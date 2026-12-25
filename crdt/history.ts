@@ -5,6 +5,7 @@
  */
 
 import { Block, type ClientLog, type Doc } from "./doc.ts";
+import { unitOffset } from "./wire.ts";
 
 const NEVER = 0xffff_ffff;
 
@@ -16,6 +17,11 @@ export interface Version {
   after: string;
 }
 
+/**
+ * A step is a character that appears or disappears. Deleting one that is already
+ * gone is no step. This also means that the number of steps is at most twice the
+ * number of characters, whatever numbers a hostile client has used.
+ */
 export class History {
   /** The number of steps. Version 0 is empty and version `length` is the present. */
   readonly length: number;
@@ -23,69 +29,86 @@ export class History {
   private readonly text: string;
   private readonly born: Uint32Array;
   private readonly died: Uint32Array;
-  /** The unit that each step inserted or deleted, or NEVER if someone else had deleted it already. */
+  /** The unit that each step added or removed. */
   private readonly touched: Uint32Array;
 
   constructor(doc: Doc) {
-    this.length = doc.operations;
-    const steps = new Map<ClientLog, Uint32Array>();
-    const deaths = new Map<ClientLog, Uint32Array>();
-    for (const log of doc.logs.values()) {
-      steps.set(log, new Uint32Array(log.next));
-      deaths.set(log, new Uint32Array(log.next).fill(NEVER));
-    }
-    for (const { log, start, end, at } of doc.journal) {
-      const own = steps.get(log)!;
-      for (let clock = start; clock < end; clock++) own[clock] = at + clock - start + 1;
-    }
-    for (const log of doc.logs.values()) {
-      const own = steps.get(log)!;
-      for (const run of log.runs) {
-        if (run instanceof Block) continue;
-        const targets = deaths.get(run.targetLog)!;
-        for (let i = 0; i < run.len; i++) {
-          const target = run.target + i * run.step;
-          targets[target] = Math.min(targets[target]!, own[run.clock + i]!);
-        }
-      }
-    }
-
     let text = "";
-    let units = 0;
-    for (const block of doc.order) units += block.text.length;
-    this.born = new Uint32Array(units);
-    this.died = new Uint32Array(units);
-    this.touched = new Uint32Array(this.length + 1).fill(NEVER);
-    let unit = 0;
-    for (const { log, clock, text: part } of doc.order) {
-      text += part;
-      let char = clock;
-      for (let i = 0; i < part.length; i++, unit++) {
-        const born = steps.get(log)![char]!;
-        const died = deaths.get(log)![char]!;
-        this.born[unit] = born;
-        this.died[unit] = died;
-        const isLowHalf = (part.charCodeAt(i) & 0xfc00) === 0xdc00;
-        if (!isLowHalf) {
-          this.touched[born] = unit;
-          if (died !== NEVER) this.touched[died] = unit;
-        }
-        if ((part.charCodeAt(i) & 0xfc00) !== 0xd800) char++;
-      }
+    const offsets = new Map<Block, number>();
+    for (const block of doc.order) {
+      offsets.set(block, text.length);
+      text += block.text;
     }
     this.text = text;
+    this.born = new Uint32Array(text.length);
+    this.died = new Uint32Array(text.length).fill(NEVER);
+    this.touched = new Uint32Array(2 * text.length + 1);
+    // Leads past characters that are gone already, so that each one is visited once.
+    const alive = Uint32Array.from({ length: text.length + 1 }, (_, unit) => unit);
+
+    let step = 0;
+    for (const { log, start, end } of doc.journal) {
+      for (const { run, from, to } of partsOf(log, start, end)) {
+        if (run instanceof Block) {
+          for (const unit of this.unitsOf(run, from, to, offsets)) {
+            this.touched[++step] = unit;
+            this.born.fill(step, unit, unit + this.widthAt(unit));
+          }
+          continue;
+        }
+        const ends = [run.target + (from - run.clock) * run.step, run.target + (to - 1 - run.clock) * run.step] as const;
+        const units: number[] = [];
+        for (const part of partsOf(run.targetLog, Math.min(...ends), Math.max(...ends) + 1)) {
+          if (part.run instanceof Block) for (const unit of this.unitsAlive(part.run, part.from, part.to, offsets, alive)) units.push(unit);
+        }
+        if (run.step === -1) units.reverse();
+        for (const unit of units) {
+          this.touched[++step] = unit;
+          this.died.fill(step, unit, unit + this.widthAt(unit));
+        }
+      }
+    }
+    this.length = step;
   }
 
-  /** The text after the first `step` operations. */
+  /** The text after the first `step` steps. */
   at(step: number): Version {
-    const unit = this.touched[Math.max(0, Math.min(step, this.length))]!;
-    if (unit === NEVER) return { before: this.collect(step, 0, this.text.length), changed: "", after: "" };
-    const width = this.text.codePointAt(unit)! > 0xffff ? 2 : 1;
+    if (step <= 0) return { before: "", changed: "", after: "" };
+    const unit = this.touched[Math.min(step, this.length)]!;
+    const width = this.widthAt(unit);
     return {
       before: this.collect(step, 0, unit),
       changed: this.collect(step, unit, unit + width),
       after: this.collect(step, unit + width, this.text.length),
     };
+  }
+
+  private widthAt(unit: number): number {
+    return (this.text.charCodeAt(unit) & 0xfc00) === 0xd800 ? 2 : 1;
+  }
+
+  /** The first unit of each character of a block with a clock from `from` up to `to`. */
+  private *unitsOf(block: Block, from: number, to: number, offsets: Map<Block, number>): Iterable<number> {
+    let unit = offsets.get(block)! + unitOffset(block.text, block.len, from - block.clock);
+    for (let clock = from; clock < to; clock++) {
+      yield unit;
+      unit += this.widthAt(unit);
+    }
+  }
+
+  /** The same, but only for characters that are still there, which it marks as gone. */
+  private *unitsAlive(block: Block, from: number, to: number, offsets: Map<Block, number>, alive: Uint32Array): Iterable<number> {
+    const next = (start: number): number => {
+      let unit = start;
+      while (alive[unit] !== unit) unit = alive[unit] = alive[alive[unit]!]!;
+      return unit;
+    };
+    const base = offsets.get(block)!;
+    const end = base + unitOffset(block.text, block.len, to - block.clock);
+    for (let unit = next(base + unitOffset(block.text, block.len, from - block.clock)); unit < end; unit = next(unit)) {
+      yield unit;
+      alive[unit] = unit + this.widthAt(unit);
+    }
   }
 
   private collect(step: number, from: number, to: number): string {
@@ -100,5 +123,19 @@ export class History {
       }
     }
     return start < 0 ? result : result + this.text.slice(start, to);
+  }
+}
+
+interface Part {
+  run: ClientLog["runs"][number];
+  from: number;
+  to: number;
+}
+
+/** The runs of a client between two clocks, each with the part that lies in between. */
+function* partsOf(log: ClientLog, start: number, end: number): Iterable<Part> {
+  for (let i = log.indexOf(start); i < log.runs.length && log.runs[i]!.clock < end; i++) {
+    const run = log.runs[i]!;
+    yield { run, from: Math.max(run.clock, start), to: Math.min(run.end, end) };
   }
 }

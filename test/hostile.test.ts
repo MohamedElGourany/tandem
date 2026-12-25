@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { Doc, FormatError, type Op } from "../crdt/index.ts";
+import { Doc, encodeUpdate, FormatError, History, type Op } from "../crdt/index.ts";
 import { file } from "../spec/generate.ts";
 
 const { damaged } = JSON.parse(readFileSync(file, "utf8")) as { damaged: { hex: string; reads: string | null }[] };
@@ -50,4 +50,21 @@ test("operations that wait for each other are never applied", () => {
   ]);
   expect(doc.toString()).toBe("");
   expect(doc.incomplete).toBe(true);
+});
+
+test("deletions of deletions cannot blow up the history", () => {
+  // Each one refers to all operations before it, so the clock doubles every time.
+  const ops: Op[] = [{ kind: "insert", client: 7, clock: 0, len: 1, text: "x", side: "right", parent: null }];
+  for (let clock = 1; clock < 2 ** 40; clock *= 2) {
+    ops.push({ kind: "delete", client: 7, clock, len: clock, target: { client: 7, clock: 0 }, step: 1 });
+  }
+  const bomb = encodeUpdate(ops);
+  expect(bomb.length).toBeLessThan(500);
+  const doc = new Doc();
+  doc.apply(bomb);
+  expect(doc.operations).toBe(2 ** 40);
+  doc.insert(0, "still fine");
+  const history = new History(doc);
+  expect(history.length).toBe(12);
+  expect(history.at(12).before).toBe("still fin");
 });

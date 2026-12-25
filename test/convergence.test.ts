@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { Doc, History, UndoManager } from "../crdt/index.ts";
+import { dropFirst, takeFirst } from "../crdt/wire.ts";
 import { Random } from "./random.ts";
 import { Reference } from "./reference.ts";
 
@@ -110,11 +111,17 @@ test("history shows every version the document went through", () => {
     const history = new History(doc);
     const replay = new Reference();
     let step = 0;
+    let text = "";
     for (const op of doc.missing(new Map())) {
-      replay.apply(op);
-      step += op.len;
-      const { before, changed, after } = history.at(step);
-      expect(before + changed + after, `seed ${seed}, step ${step}`).toBe(replay.toString());
+      for (let i = 0; i < op.len; i++) {
+        replay.apply(takeFirst(dropFirst(op, i), 1));
+        const next = replay.toString();
+        if (next === text) continue; // someone else had deleted this already
+        text = next;
+        const { before, changed, after } = history.at(++step);
+        expect(before + changed + after, `seed ${seed}, step ${step}`).toBe(text);
+        if (op.kind === "insert") expect(changed).not.toBe("");
+      }
     }
     expect(step).toBe(history.length);
     expect(history.at(0)).toEqual({ before: "", changed: "", after: "" });
