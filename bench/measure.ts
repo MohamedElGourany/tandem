@@ -99,6 +99,15 @@ const loadMs = lap();
 if (reader.text() !== text) throw new Error("the copies differ");
 const memoryLoaded = memory() - memoryBeforeLoad;
 
+// Another copy gets every update on its own, as it would while both are online.
+const follower = create();
+const source = create();
+const updates = edits.map((edit) => source.edit(edit));
+lap();
+for (const update of updates) follower.apply(update);
+const followMs = lap();
+if (follower.text() !== text) throw new Error("the copies differ");
+
 // Someone comes back after missing the last hundred key presses.
 const state = reader.state();
 for (let i = 0; i < 100; i++) author.edit({ at: 1000 + i, remove: 0, insert: "x" });
@@ -107,6 +116,16 @@ const catchUpBytes = author.missing(state).length;
 // Uses `edits` once more. Otherwise it could be collected early and spoil the memory numbers.
 if (edits.length !== Number(count)) throw new Error("wrong number of edits");
 
-const result = { length: text.length, editMs, updateBytes, memoryAfterEditing, fileBytes: file.length, loadMs, memoryLoaded, catchUpBytes };
+const result = {
+  length: text.length,
+  editMs,
+  followMs,
+  updateBytes,
+  memoryAfterEditing,
+  fileBytes: file.length,
+  loadMs,
+  memoryLoaded,
+  catchUpBytes,
+};
 export type Result = typeof result;
 console.log(JSON.stringify(result));

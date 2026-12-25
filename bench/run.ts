@@ -44,6 +44,7 @@ for (const [session, title, count] of [
   row("", (result) => (result as Result & { name: string }).name);
   console.log(`| --- |${" ---: |".repeat(results.length)}`);
   row("Edit and encode an update", (r) => `${((r.editMs / count) * 1000).toFixed(1)} µs`);
+  row("Apply an update from someone else", (r) => `${((r.followMs / count) * 1000).toFixed(1)} µs`);
   row("Average update for one edit", (r) => `${(r.updateBytes / count).toFixed(1)} bytes`);
   row("Whole document, encoded", (r) => kilobytes(r.fileBytes));
   row("Loading it", (r) => `${r.loadMs.toFixed(0)} ms`);
