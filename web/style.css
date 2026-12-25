@@ -1,0 +1,517 @@
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#ffffff, #11161c);
+  --wash: light-dark(#f2f5f8, #1a212a);
+  --ink: light-dark(#14202e, #e4e9ee);
+  --soft: light-dark(#566372, #9ba8b5);
+  --line: light-dark(#d5dce3, #2e3843);
+  --control: light-dark(#8593a1, #6b7988);
+  --blue: light-dark(#1d5fd1, #82b1ff);
+  --orange: light-dark(#c2410c, #ff9a6b);
+  --on-blue: light-dark(#ffffff, #0c1a30);
+  --mark: light-dark(#ffd9a0, #7a4a12);
+
+  --text-font: "Literata Variable", Georgia, serif;
+  --column: 40rem;
+  --side: max(1.25rem, (100% - var(--column)) / 2);
+
+  font: 1rem / 1.5 "Schibsted Grotesk Variable", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* White text on these is readable, and so are the colors on paper. */
+.person-0 { --person: #1d5fd1; }
+.person-1 { --person: #c2410c; }
+.person-2 { --person: #1a7a37; }
+.person-3 { --person: #7a3fd0; }
+.person-4 { --person: #c11f4e; }
+.person-5 { --person: #0b7280; }
+.person-6 { --person: #865413; }
+.person-7 { --person: #51606f; }
+::highlight(person-0) { background-color: rgb(29 95 209 / 0.25); }
+::highlight(person-1) { background-color: rgb(194 65 12 / 0.25); }
+::highlight(person-2) { background-color: rgb(26 122 55 / 0.25); }
+::highlight(person-3) { background-color: rgb(122 63 208 / 0.25); }
+::highlight(person-4) { background-color: rgb(193 31 78 / 0.25); }
+::highlight(person-5) { background-color: rgb(11 114 128 / 0.25); }
+::highlight(person-6) { background-color: rgb(134 84 19 / 0.25); }
+::highlight(person-7) { background-color: rgb(81 96 111 / 0.3); }
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--paper);
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  border-color: var(--control);
+}
+button:disabled {
+  color: var(--soft);
+  opacity: 0.6;
+  cursor: default;
+}
+button.main {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: var(--on-blue);
+}
+button.main:hover {
+  border-color: var(--ink);
+}
+
+/* Two wheels. They come apart when the connection does. */
+.mark {
+  width: 2.5rem;
+  height: 1.5rem;
+  overflow: visible;
+  fill: none;
+  stroke-width: 3;
+  stroke: var(--blue);
+}
+.mark circle {
+  transition: transform 0.4s ease-out;
+}
+.mark circle:last-child {
+  stroke: var(--orange);
+}
+[data-connection]:not([data-connection="online"]) .mark circle:first-child {
+  transform: translateX(-3px);
+}
+[data-connection]:not([data-connection="online"]) .mark circle:last-child {
+  transform: translateX(5px);
+  stroke-dasharray: 5 4;
+}
+
+/* Start page */
+
+#home {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: clamp(2.5rem, 12vh, 7rem) 1.25rem 3rem;
+}
+#home h1 {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  margin: 0;
+  font: 600 clamp(2.75rem, 11vw, 4.5rem) / 1.1 var(--text-font);
+  letter-spacing: -0.03em;
+}
+#home h1 .mark {
+  flex: none;
+  width: 1.45em;
+  height: 0.87em;
+}
+#home .lead {
+  max-width: 32rem;
+  margin: 1.25rem 0 1.75rem;
+  font: 1.25rem / 1.55 var(--text-font);
+}
+#home > button {
+  padding: 0.65rem 1.25rem;
+}
+#home h2 {
+  margin: 3.25rem 0 0.5rem;
+  font-size: 1.125rem;
+}
+#home section p {
+  max-width: 38rem;
+  margin: 0 0 0.75rem;
+  color: var(--soft);
+}
+#documents {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+#documents li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+#documents a {
+  flex: 1;
+  min-width: 0;
+  padding: 0.7rem 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  text-decoration-color: var(--control);
+  text-underline-offset: 0.2em;
+}
+#documents time {
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+/* Editor */
+
+#editor {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100dvh;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: inherit;
+  font: 600 1.25rem / 1 var(--text-font);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+#status {
+  flex: 1;
+  margin: 0;
+  color: var(--soft);
+}
+[data-connection="offline"] #status,
+[data-connection="outdated"] #status,
+[data-connection="crowded"] #status {
+  color: var(--orange);
+  font-weight: 600;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.tools svg {
+  display: block;
+  width: 1.25rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+}
+#show-people {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#page {
+  position: relative;
+  overflow: hidden;
+}
+[data-mode="history"] #page {
+  visibility: hidden;
+}
+/* These three must break lines in exactly the same places. */
+#text,
+#mirror,
+#version {
+  margin: 0;
+  padding: 2.5rem var(--side) 40vh;
+  border: 0;
+  font: 1.125rem / 1.7 var(--text-font);
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 4;
+}
+#text {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow-y: scroll;
+  resize: none;
+  outline: none;
+  color: inherit;
+  background: transparent;
+}
+#text::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+#mirror {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+#carets {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.caret {
+  position: absolute;
+  top: 0;
+  left: -1px;
+  width: 2px;
+  background: var(--person);
+}
+.caret span {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  padding: 0.1rem 0.4rem;
+  background: var(--person);
+  color: #fff;
+  font: 600 0.75rem / 1.35 "Schibsted Grotesk Variable", system-ui, sans-serif;
+  white-space: nowrap;
+}
+.caret.to-left span {
+  right: 0;
+  left: auto;
+}
+.caret.below span {
+  top: 100%;
+  bottom: auto;
+}
+/* A quiet cursor keeps a small flag, so that it is not taken for a letter. */
+.caret.quiet span {
+  width: 0.45rem;
+  height: 0.45rem;
+  padding: 0;
+  color: transparent;
+  overflow: hidden;
+}
+
+#people {
+  inset: 3.6rem 1rem auto auto;
+  width: min(20rem, 100vw - 2rem);
+  margin: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--control);
+  color: inherit;
+  background: var(--paper);
+}
+#people label[for],
+#people legend,
+#people h2 {
+  display: block;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+#people input[type="text"] {
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--control);
+  border-radius: 3px;
+  background: var(--paper);
+}
+#people fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 1.1rem 0 0;
+  padding: 0;
+  border: 0;
+}
+#people fieldset label {
+  display: block;
+}
+#people input[type="radio"] {
+  display: block;
+  appearance: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: 0;
+  border: 3px solid var(--person);
+  border-radius: 50%;
+  cursor: pointer;
+}
+#people input[type="radio"]:checked {
+  background: var(--person);
+  box-shadow: inset 0 0 0 3px var(--paper);
+}
+#people h2 {
+  margin-top: 1.1rem;
+}
+#others {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#others li {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  overflow-wrap: anywhere;
+}
+#others li::before {
+  content: "";
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--person);
+}
+
+#notice {
+  position: fixed;
+  right: 1rem;
+  bottom: 1.25rem;
+  left: 1rem;
+  width: fit-content;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 0.6rem 1rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+#notice:empty {
+  display: none;
+}
+
+/* History */
+
+#history {
+  display: grid;
+  grid-area: 2 / 1;
+  grid-template-rows: minmax(0, 1fr) auto;
+  z-index: 1;
+  background: var(--paper);
+}
+#page {
+  grid-area: 2 / 1;
+}
+#version {
+  overflow-y: scroll;
+}
+#version:focus-visible {
+  outline-offset: -3px;
+}
+#version mark {
+  background: var(--mark);
+  color: inherit;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  border-top: 1px solid var(--line);
+  background: var(--wash);
+}
+.controls input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  height: 1.75rem;
+  accent-color: var(--blue);
+}
+#play {
+  min-width: 4.75rem;
+}
+#step-label {
+  min-width: 13ch;
+  font-variant-numeric: tabular-nums;
+}
+[data-mode="history"] .tools {
+  visibility: hidden;
+}
+
+@media (max-width: 48rem) {
+  header {
+    padding-inline: 0.75rem;
+  }
+  .brand span {
+    display: none;
+  }
+  .tools {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  .tools button {
+    padding-inline: 0.6rem;
+  }
+  #show-people {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  #text,
+  #mirror,
+  #version {
+    padding-top: 1.75rem;
+  }
+  #people {
+    top: 7rem;
+    right: 0.75rem;
+  }
+  .controls input {
+    order: -2;
+    flex-basis: 100%;
+  }
+  #step-label {
+    order: -1;
+    flex-basis: 100%;
+  }
+  #documents time {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  button {
+    min-height: 2.75rem;
+  }
+  #people input[type="radio"] {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark circle {
+    transition: none;
+  }
+}

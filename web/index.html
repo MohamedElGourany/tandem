@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Write one text together, also offline." />
+    <title>Tandem</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <main id="home" hidden>
+      <h1>
+        <svg class="mark" viewBox="0 0 40 24" aria-hidden="true"><circle cx="13" cy="12" r="10" /><circle cx="27" cy="12" r="10" /></svg>
+        Tandem
+      </h1>
+      <p class="lead">Write one text with other people, at the same time. It keeps working when the network does not.</p>
+      <button id="new" type="button" class="main">New document</button>
+      <section id="recent" hidden aria-labelledby="recent-title">
+        <h2 id="recent-title">On this device</h2>
+        <ul id="documents"></ul>
+      </section>
+      <section>
+        <h2>Who can read a document</h2>
+        <p>
+          There are no accounts. Everyone who has the link of a document can read it, change it and go through its history,
+          including text that was deleted. So send the link only to people you trust with that. You cannot take it back.
+        </p>
+        <p>The text is also stored on the server, and whoever runs the server can read it.</p>
+      </section>
+    </main>
+
+    <div id="editor" hidden>
+      <header>
+        <a href="#" class="brand" aria-label="Tandem, all documents">
+          <svg class="mark" viewBox="0 0 40 24" aria-hidden="true"><circle cx="13" cy="12" r="10" /><circle cx="27" cy="12" r="10" /></svg>
+          <span>Tandem</span>
+        </a>
+        <p id="status"></p>
+        <div class="tools" role="toolbar" aria-label="Document">
+          <button id="undo" type="button" aria-label="Undo" title="Undo">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4 4 8l4 4M4 8h8a4 4 0 0 1 0 8H8" /></svg>
+          </button>
+          <button id="redo" type="button" aria-label="Redo" title="Redo">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 4 4 4-4 4M16 8H8a4 4 0 0 0 0 8h4" /></svg>
+          </button>
+          <button id="show-history" type="button">History</button>
+          <button id="show-people" type="button" popovertarget="people">Just you</button>
+          <button id="copy" type="button" class="main">Copy link</button>
+        </div>
+      </header>
+
+      <div id="page">
+        <div id="mirror" aria-hidden="true"></div>
+        <textarea
+          id="text"
+          aria-label="Document text"
+          placeholder="Start writing. Copy the link to write with someone else."
+          maxlength="500000"
+          disabled
+        ></textarea>
+        <div id="carets" aria-hidden="true"></div>
+      </div>
+
+      <section id="history" hidden aria-label="History">
+        <div id="version" tabindex="0" role="document" aria-label="Text at this point"></div>
+        <div class="controls">
+          <button id="play" type="button">Play</button>
+          <input id="step" type="range" min="0" step="1" aria-label="Point in the history" />
+          <output id="step-label" for="step"></output>
+          <button id="restore" type="button">Restore this version</button>
+          <button id="close-history" type="button">Close</button>
+        </div>
+      </section>
+
+      <div id="people" popover>
+        <label for="name">Your name</label>
+        <input id="name" type="text" maxlength="32" autocomplete="nickname" />
+        <fieldset id="colors">
+          <legend>Your color</legend>
+        </fieldset>
+        <h2 id="others-title">Also here</h2>
+        <ul id="others" aria-labelledby="others-title"></ul>
+      </div>
+
+      <p id="notice" role="status"></p>
+      <p id="announcer" class="visually-hidden" role="status"></p>
+    </div>
+    <noscript>Tandem needs JavaScript.</noscript>
+  </body>
+</html>
