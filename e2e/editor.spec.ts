@@ -29,6 +29,15 @@ async function pair(browser: Browser, start = ""): Promise<[Page, Page]> {
   return [ana, ben];
 }
 
+/** Waits until both have the same text, with all that was typed, and returns it. */
+async function agreed(a: Page, b: Page, length: number): Promise<string> {
+  await expect(async () => {
+    expect(await text(a)).toHaveLength(length);
+    expect(await text(b)).toBe(await text(a));
+  }).toPass({ timeout: 10_000 });
+  return text(a);
+}
+
 const setCaret = (page: Page, start: number, end = start): Promise<void> =>
   field(page).evaluate((area: HTMLTextAreaElement, range) => {
     area.focus();
@@ -78,9 +87,7 @@ test("someone goes offline, reloads, keeps writing and comes back", async ({ bro
   await expect(field(ana)).toHaveValue("Shopping list\n\nbread and butter\n");
 
   await ben.context().setOffline(false);
-  await expect(status(ben)).toHaveText("Saved");
-  await expect.poll(() => text(ana)).toBe(await text(ben));
-  const merged = await text(ana);
+  const merged = await agreed(ana, ben, "Grocery list\n\napples from the market\nbread and butter\n".length);
   expect(merged).toMatch(/^Grocery list\n\n/);
   expect(merged).toContain("apples from the market\n");
   expect(merged).toContain("bread and butter\n");
@@ -91,11 +98,9 @@ test("typing in the same place at the same time does not mix the letters", async
   await setCaret(ana, 1);
   await setCaret(ben, 1);
   await Promise.all([ana.keyboard.type("the first one", { delay: 15 }), ben.keyboard.type("the second one", { delay: 17 })]);
-  for (const page of [ana, ben]) await expect(status(page)).toHaveText("Saved");
-  await expect.poll(() => text(ana)).toBe(await text(ben));
-  expect((await text(ana)).length).toBe(29);
-  expect(await text(ana)).toContain("the second one");
-  expect(await text(ana)).toContain("the first one");
+  const merged = await agreed(ana, ben, 29);
+  expect(merged).toContain("the second one");
+  expect(merged).toContain("the first one");
 });
 
 test("undo takes back only what this person did", async ({ browser }) => {

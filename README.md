@@ -105,7 +105,7 @@ Measured with Node v22.24.0, Intel(R) Xeon(R) Processor @ 2.10GHz, median of 5 r
 | Memory after typing it all | 33.0 MB | 21.6 MB | 21.7 MB | 21.6 MB |
 | Catching up on 100 key presses | 120 bytes | 129 bytes | 132 bytes | 129 bytes |
 
-Where Yjs is better: it needs a quarter to a third less memory. Loading takes about the same time. Yjs also does far
+Where Yjs is better: it needs a sixth to a third less memory. Loading takes about the same time. Yjs also does far
 more, such as rich text, maps and nested types, and has years of use behind it. Tandem handles plain text only, which
 makes many things easier.
 
@@ -121,7 +121,7 @@ document with every sync, and Tandem numbers them and sends only the new ones.
   how often one address may connect. Browsers only allow offline use over HTTPS or on your own machine.
 - One server process per data folder. There is no replication, so back the folder up.
 - The history has no dates and names, and each person sees offline changes in the order in which they arrived there.
-- The server runs on Linux and macOS, not on Windows. I have only tested it on Linux.
+- The server uses Unix file calls, so it does not run on Windows. I have only tested it on Linux.
 - The editor has been tested in Chromium. Firefox and Safari should work, but I have not tried them.
 
 ## Development
