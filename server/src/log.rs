@@ -178,6 +178,22 @@ impl Log {
     }
 }
 
+/// Replaces a log by a shorter one with the same operations.
+///
+/// The new file is complete and on disk before it takes the name of the old one, so
+/// a crash leaves one or the other. Nobody may have the log open.
+pub fn rewrite(path: &Path, updates: &[impl AsRef<[u8]>]) -> io::Result<()> {
+    let new = path.with_extension("new");
+    match std::fs::remove_file(&new) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        _ => {} // left over from a crash, or not there
+    }
+    let mut log = Log::open(new.clone(), |_, _| {})?;
+    log.append(updates)?;
+    std::fs::rename(&new, path)?;
+    sync_parent(path)
+}
+
 pub fn read(file: &File, place: Place) -> io::Result<Vec<u8>> {
     let mut bytes = vec![0; place.len as usize];
     file.read_exact_at(&mut bytes, place.offset)?;

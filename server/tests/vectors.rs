@@ -4,7 +4,7 @@
 use serde::Deserialize;
 use tandem_server::wire::{
     Action, Id, Op, OpList, Side, State, Step, decode_state, decode_update, encode_state,
-    encode_update,
+    encode_update, split_ops,
 };
 
 #[derive(Deserialize)]
@@ -220,5 +220,45 @@ fn agrees_about_damaged_updates() {
             "{}",
             case.hex
         );
+    }
+}
+
+#[test]
+fn splitting_into_groups_loses_nothing() {
+    let all: Vec<Op> = vectors()
+        .joins
+        .into_iter()
+        .flat_map(|case| ops(case.joined))
+        .collect();
+    let long = Op {
+        client: 1,
+        clock: 0,
+        len: 1000,
+        action: Action::Insert {
+            text: "aé€😀\n".repeat(200),
+            side: Side::Right,
+            parent: None,
+        },
+    };
+    for ops in [all, vec![long.clone()], vec![long.clone(), long]] {
+        for max in [1, 50, 100, 101, 102, 103, 1000, 100_000] {
+            let groups = split_ops(ops.clone(), max);
+            if max >= 100 {
+                assert!(
+                    groups
+                        .iter()
+                        .all(|group| encode_update(&group[..1]).len() <= max + 20)
+                );
+            }
+            let mut list = OpList::default();
+            for op in groups.into_iter().flatten() {
+                list.push(op);
+            }
+            let mut expected = OpList::default();
+            for op in ops.clone() {
+                expected.push(op);
+            }
+            assert_eq!(list.0, expected.0);
+        }
     }
 }

@@ -167,6 +167,46 @@ impl OpList {
     }
 }
 
+/// Groups operations so that each group encodes to about `max_bytes` or less.
+pub fn split_ops(ops: Vec<Op>, max_bytes: usize) -> Vec<Vec<Op>> {
+    const OVERHEAD: usize = 48; // more than an operation needs without its text
+    let largest_text = max_bytes.max(4); // at least one character has to fit
+    let mut groups = Vec::new();
+    let mut group = Vec::new();
+    let mut size = 0;
+    for mut op in ops {
+        loop {
+            let text = match &op.action {
+                Action::Insert { text, .. } => text.as_str(),
+                Action::Delete { .. } => "",
+            };
+            if !group.is_empty() && size + OVERHEAD + text.len() > max_bytes {
+                groups.push(std::mem::take(&mut group));
+                size = 0;
+            }
+            if text.len() <= largest_text {
+                size += OVERHEAD + text.len();
+                group.push(op);
+                break;
+            }
+            // Too large even on its own, so cut it.
+            let cut = text.floor_char_boundary(largest_text);
+            let len = text[..cut].chars().count() as u64;
+            let mut start = op.clone();
+            start.len = len;
+            if let Action::Insert { text, .. } = &mut start.action {
+                text.truncate(cut);
+            }
+            groups.push(vec![start]);
+            op = op.drop_first(len);
+        }
+    }
+    if !group.is_empty() {
+        groups.push(group);
+    }
+    groups
+}
+
 /// Joins `next` onto `op` if the two can be written as one, and says whether it did.
 fn join(op: &mut Op, next: &Op) -> bool {
     if next.client != op.client || next.clock != op.end() {

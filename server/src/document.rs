@@ -15,7 +15,7 @@ use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::log::{self, Log, Place};
 use crate::protocol::DocumentId;
-use crate::wire::{Op, OpList, State, encode_update};
+use crate::wire::{Op, OpList, State, encode_update, split_ops};
 
 /// The number of recent updates that are kept in memory for connections that are up to date.
 const RECENT: usize = 256;
@@ -25,6 +25,8 @@ const MAX_RECENT_BYTES: usize = 16 * 1024;
 const BATCH_BYTES: usize = 256 * 1024;
 /// The most appends that share one write to disk.
 const MAX_COMMIT: usize = 64;
+/// Logs with fewer records than this are left as they are.
+const COMPACT_AT: usize = 1000;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum AppendError {
@@ -129,12 +131,37 @@ pub struct Peer {
     visible: Vec<u64>,
 }
 
-impl Document {
-    pub fn open(path: &Path, max_bytes: u64) -> io::Result<Arc<Document>> {
+/// Reads a log and joins its records if that makes it much shorter. Someone who types
+/// slowly leaves a record per letter, which takes twenty times the space of the text.
+fn load(path: &Path) -> io::Result<(Log, Index)> {
+    loop {
         let mut index = Index::default();
+        let mut list = OpList::default();
         let log = Log::open(path.to_path_buf(), |place, ops| {
             index.add(Record { place, origin: 0 }, &ops);
+            for op in ops {
+                list.push(op);
+            }
         })?;
+        if index.records.len() < COMPACT_AT {
+            return Ok((log, index));
+        }
+        let updates: Vec<Vec<u8>> = split_ops(list.0, BATCH_BYTES)
+            .iter()
+            .map(|ops| encode_update(ops))
+            .collect();
+        let size: usize = updates.iter().map(Vec::len).sum();
+        if size as u64 * 2 > log.len() {
+            return Ok((log, index));
+        }
+        drop(log);
+        log::rewrite(path, &updates)?;
+    }
+}
+
+impl Document {
+    pub fn open(path: &Path, max_bytes: u64) -> io::Result<Arc<Document>> {
+        let (log, index) = load(path)?;
         let (appends, queue) = mpsc::channel(MAX_COMMIT);
         let writer = Writer {
             state: index.state.clone(),

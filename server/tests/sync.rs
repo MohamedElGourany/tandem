@@ -506,6 +506,39 @@ async fn a_damaged_log_is_healed_by_those_who_have_the_text() {
 }
 
 #[tokio::test]
+async fn a_log_of_many_small_records_is_joined_when_it_is_opened() {
+    let folder = tempfile::tempdir().unwrap();
+    let server = TestServer::start(config(folder.path())).await;
+    let mut ana = server.connect(&State::new()).await;
+    ana.next().await;
+    for clock in 0..600 {
+        ana.update(&[typed(7, clock, "x")]).await;
+        ana.update(&[typed(8, clock, "y")]).await;
+    }
+    while ana.next().await != Reply::Saved(state([(8, 600)])) {}
+    for clock in 600..1200 {
+        ana.update(&[typed(7, clock, "z")]).await;
+    }
+    while ana.next().await != Reply::Saved(state([(7, 1200)])) {}
+    let mut ben = server.connect(&State::new()).await;
+    let all = state([(7, 1200), (8, 600)]);
+    let (before, _) = ben.read_until(&all).await;
+    server.stop().await;
+    let size = log_path(&folder).metadata().unwrap().len();
+
+    let server = TestServer::start(config(folder.path())).await;
+    let mut cleo = server.connect(&State::new()).await;
+    let (after, _) = cleo.read_until(&all).await;
+    assert_eq!(after, before);
+    let joined = log_path(&folder).metadata().unwrap().len();
+    assert!(joined * 4 < size, "{size} became {joined}");
+    let mut dana = server.connect(&state([(7, 1199), (8, 599)])).await;
+    dana.next().await;
+    let missing = vec![typed(8, 599, "y"), typed(7, 1199, "z")];
+    assert_eq!(dana.next().await, Reply::Update(missing));
+}
+
+#[tokio::test]
 async fn many_people_at_once_all_get_everything() {
     let folder = tempfile::tempdir().unwrap();
     let server = TestServer::start(config(folder.path())).await;
