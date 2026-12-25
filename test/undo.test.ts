@@ -34,6 +34,23 @@ test("undoes and redoes in steps", () => {
   expect(undo.canRedo).toBe(false);
 });
 
+test("quick edits count as one step only where they touch", () => {
+  const { doc, undo } = setup("some text");
+  doc.insert(4, "a");
+  doc.insert(5, "bc");
+  doc.delete(6, 1);
+  doc.insert(6, "d"); // one step up to here: "some" + "abd"
+  doc.insert(0, "x");
+  doc.delete(9, 4);
+  expect(doc.toString()).toBe("xsomeabd ");
+  undo.undo();
+  expect(doc.toString()).toBe("xsomeabd text");
+  undo.undo();
+  expect(doc.toString()).toBe("someabd text");
+  undo.undo();
+  expect(doc.toString()).toBe("some text");
+});
+
 test("a new edit clears what could be redone", () => {
   const { doc, undo } = setup();
   doc.insert(0, "abc");

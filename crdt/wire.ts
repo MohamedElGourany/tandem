@@ -141,9 +141,10 @@ export class OpList {
  */
 export function splitOps(ops: Iterable<Op>, maxBytes: number): Op[][] {
   const overhead = 48; // more than an operation needs with new clients and long numbers
+  const limit = Math.max(maxBytes, 2 * overhead);
   const groups: Op[][] = [];
   let group: Op[] = [];
-  let room = maxBytes;
+  let room = limit;
   for (let op of ops) {
     for (;;) {
       const perChar = op.kind === "insert" ? 4 : 0;
@@ -159,7 +160,7 @@ export function splitOps(ops: Iterable<Op>, maxBytes: number): Op[][] {
       } else {
         groups.push(group);
         group = [];
-        room = maxBytes;
+        room = limit;
       }
     }
   }

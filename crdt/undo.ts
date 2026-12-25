@@ -4,7 +4,7 @@
  * the text again in the same place, because a deleted character stays deleted.
  */
 
-import { Block, type ClientLog, type Doc, type TextChange } from "./doc.ts";
+import { Block, type Anchor, type ClientLog, type Doc, type TextChange } from "./doc.ts";
 
 /** The operations `from` up to `to` of our own client. */
 interface Step {
@@ -52,7 +52,7 @@ class Replacements {
 }
 
 export interface UndoOptions {
-  /** Edits that follow each other within this many milliseconds are undone together. */
+  /** Edits next to each other are undone together if less than this many milliseconds lie between them. */
   pause?: number;
   now?: () => number;
 }
@@ -68,6 +68,8 @@ export class UndoManager {
   private readonly stop: () => void;
   private seen: number;
   private lastEdit = -Infinity;
+  /** Where the last edit ended. */
+  private lastPlace: Anchor = "start";
 
   constructor(doc: Doc, options: UndoOptions = {}) {
     this.doc = doc;
@@ -75,8 +77,8 @@ export class UndoManager {
     this.pause = options.pause ?? 500;
     this.now = options.now ?? Date.now;
     this.seen = this.own.next;
-    this.stop = doc.onChange((_, origin) => {
-      if (origin === "local") this.record();
+    this.stop = doc.onChange((changes, origin) => {
+      if (origin === "local") this.record(changes);
       this.seen = this.own.next;
     });
   }
@@ -106,12 +108,17 @@ export class UndoManager {
     this.stop();
   }
 
-  private record(): void {
+  private record(changes: readonly TextChange[]): void {
     const time = this.now();
     const last = this.undoStack.at(-1);
-    if (last && last.to === this.seen && time - this.lastEdit < this.pause) last.to = this.own.next;
+    // Text typed at the place starts there. If the text in front of it was deleted
+    // instead, the place has moved to where that text began.
+    const goesOn = changes[0]!.at === this.doc.resolve(this.lastPlace);
+    if (last && last.to === this.seen && time - this.lastEdit < this.pause && goesOn) last.to = this.own.next;
     else this.undoStack.push({ from: this.seen, to: this.own.next });
     this.lastEdit = time;
+    const end = changes.at(-1)!;
+    this.lastPlace = this.doc.anchor(end.at + end.inserted.length, "after");
     this.redoStack.length = 0;
   }
 
