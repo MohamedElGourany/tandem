@@ -546,13 +546,30 @@ async fn many_people_at_once_all_get_everything() {
     let mut tasks = Vec::new();
     for client in 1..=10 {
         let mut connection = server.connect(&State::new()).await;
+        assert!(matches!(connection.next().await, Reply::Welcome(_)));
         let mut others = all.clone();
         others.remove(&client);
         tasks.push(tokio::spawn(async move {
             for clock in 0..200 {
                 connection.update(&[typed(client, clock, "x")]).await;
             }
-            connection.read_until(&others).await;
+            // An update only counts once it is confirmed. Someone who leaves earlier can
+            // take the last ones along.
+            let mut missing = others;
+            let mut saved = false;
+            while !(missing.is_empty() && saved) {
+                match connection.next().await {
+                    Reply::Update(ops) => {
+                        for op in ops {
+                            if missing.get(&op.client) == Some(&op.end()) {
+                                missing.remove(&op.client);
+                            }
+                        }
+                    }
+                    Reply::Saved(state) => saved = state[&client] == 200,
+                    other => panic!("unexpected {other:?}"),
+                }
+            }
         }));
     }
     for task in tasks {
