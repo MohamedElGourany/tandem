@@ -1,0 +1,11 @@
+export { Doc, randomClient, type Anchor, type DocOptions, type Origin, type TextChange } from "./doc.ts";
+export {
+  decodeState,
+  decodeUpdate,
+  encodeState,
+  encodeUpdate,
+  FormatError,
+  type Id,
+  type Op,
+  type StateVector,
+} from "./wire.ts";
