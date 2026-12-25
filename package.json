@@ -13,13 +13,22 @@
     "url": "git+https://github.com/MohamedElGourany/tandem.git"
   },
   "scripts": {
+    "build": "vite build && cargo build --release --manifest-path server/Cargo.toml",
+    "start": "server/target/release/tandem-server",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:server": "cargo test --manifest-path server/Cargo.toml",
+    "test:e2e": "playwright test",
     "bench": "node bench/run.ts"
   },
   "devDependencies": {
+    "@fontsource-variable/literata": "^6.0.0",
+    "@fontsource-variable/schibsted-grotesk": "^6.0.0",
+    "@playwright/test": "^1.63.0",
     "@types/node": "^22.20.8",
+    "fake-indexeddb": "^6.2.9",
     "typescript": "^7.1.2",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2",
     "yjs": "^13.6.33"
   }
