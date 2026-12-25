@@ -112,18 +112,6 @@ makes many things easier.
 The large difference in the last row of the first table is a design choice. Yjs sends all deletions of the
 document with every sync, and Tandem numbers them and sends only the new ones.
 
-## Limits
-
-- Plain text only, up to 500,000 characters in the editor. A document stops growing on the server when its log reaches 16 MB
-  (`--max-document-mb`).
-- Deleted text is never really gone. Tandem is the wrong place for secrets.
-- Anyone who can reach the server can create documents. In public, put it behind a proxy that adds HTTPS and limits
-  how often one address may connect. Browsers only allow offline use over HTTPS or on your own machine.
-- One server process per data folder. There is no replication, so back the folder up.
-- The history has no dates and names, and each person sees offline changes in the order in which they arrived there.
-- The server uses Unix file calls, so it does not run on Windows. I have only tested it on Linux.
-- The editor has been tested in Chromium only, with a simulated phone and simulated Japanese input. I have not tried it in
-  Firefox or Safari, or on a real phone.
 
 ## Development
 
