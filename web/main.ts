@@ -51,7 +51,6 @@ async function route(): Promise<void> {
     element("status").textContent = "Opening…";
     view = await EditorView.open(id, store);
     view.focus();
-    document.title = "Document – Tandem";
   } else {
     element("editor").hidden = true;
     element("home").hidden = false;

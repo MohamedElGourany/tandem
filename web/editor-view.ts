@@ -71,14 +71,15 @@ export class EditorView {
       onStatus: (status) => view?.showStatus(status),
       onPresence: (peer, body) => view?.meet(peer, body && decodePresence(body)),
       onStored: (works) => view?.showStorage(works),
+      onTitle: (title) => (document.title = `${title || "New document"} – Tandem`),
     });
-    view = new EditorView(session, store !== null);
+    view = new EditorView(session);
     return view;
   }
 
-  private constructor(session: Session, storageWorks: boolean) {
+  private constructor(session: Session) {
     this.session = session;
-    this.storageWorks = storageWorks;
+    this.storageWorks = session.works;
     this.field = new TextField(this.area, session, {
       onChange: (changes, origin) => {
         this.overlay.change(changes, origin === "remote");
@@ -95,7 +96,7 @@ export class EditorView {
     this.connectControls();
     this.showColors();
     this.showPeople();
-    this.showStatus(this.status);
+    this.showStatus(session.sync.status);
     this.scheduleDraw();
     this.tellOthers();
   }
@@ -189,7 +190,8 @@ export class EditorView {
       for (const [peer, { name, color, selection }] of this.people) {
         const anchor = selection && this.session.doc.resolve(selection.anchor);
         const head = selection && this.session.doc.resolve(selection.head);
-        if (anchor != null && head != null) cursors.push({ peer, name, color, anchor, head });
+        if (anchor == null || head == null) continue;
+        cursors.push({ peer, name, color, anchor, head, place: JSON.stringify(selection!.head) });
       }
       this.overlay.draw(cursors);
     });

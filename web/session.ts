@@ -18,6 +18,8 @@ export interface SessionOptions extends Pick<SyncOptions, "url" | "id" | "onStat
   store: Store | null;
   /** Called whenever storing in the browser stops or starts to work. */
   onStored?: (works: boolean) => void;
+  /** Called with the first line of the text, now and then when it may have changed. */
+  onTitle?: (title: string) => void;
 }
 
 export class Session {
@@ -27,11 +29,13 @@ export class Session {
   readonly sync: SyncClient;
   private readonly store: Store | null;
   private readonly onStored: (works: boolean) => void;
+  private readonly onTitle: (title: string) => void;
   private readonly channel: BroadcastChannel;
   /** The number of operations that are in the store. */
   private stored: number;
   private writing: Promise<void> | null = null;
-  private works = true;
+  /** Whether changes are being stored in this browser. */
+  works: boolean;
   private remembered = 0;
   /** While paused, updates from other tabs wait here. */
   private held: Uint8Array[] | null = null;
@@ -45,11 +49,19 @@ export class Session {
     const early: Uint8Array[] = [];
     channel.onmessage = ({ data }) => early.push(data as Uint8Array);
 
-    const doc = new Doc();
-    const { updates, last } = (await store?.load(id)) ?? { updates: [], last: null };
-    for (const update of updates) doc.apply(update);
-    if (store && last !== null && updates.length >= COMPACT_AT && !doc.incomplete) {
-      await store.compact(id, last, doc.encode());
+    let doc = new Doc();
+    try {
+      const { updates, last } = (await store?.load(id)) ?? { updates: [], last: null };
+      for (const update of updates) doc.apply(update);
+      if (store && last !== null && updates.length >= COMPACT_AT && !doc.incomplete) {
+        await store.compact(id, last, doc.encode());
+      }
+    } catch (error) {
+      // Damaged storage must not keep the document from opening. Leave it as it is,
+      // and get the text from the server.
+      console.error(error);
+      doc = new Doc();
+      options = { ...options, store: null };
     }
     const session = new Session(options, doc, channel);
     for (const update of early) session.applyFromTab(update);
@@ -61,6 +73,8 @@ export class Session {
     this.doc = doc;
     this.store = options.store;
     this.onStored = options.onStored ?? (() => {});
+    this.onTitle = options.onTitle ?? (() => {});
+    this.works = options.store !== null;
     this.stored = doc.operations;
     this.undo = new UndoManager(doc);
     this.channel = channel;
@@ -135,9 +149,11 @@ export class Session {
 
   /** Puts the document on the list of those that were open here. */
   async remember(): Promise<void> {
-    if (this.doc.length === 0) return;
+    const { id, title } = this;
     this.remembered = Date.now();
-    await this.store?.remember({ id: this.id, title: this.title, opened: this.remembered }).catch(console.error);
+    this.onTitle(title);
+    if (this.doc.length === 0) return;
+    await this.store?.remember({ id, title, opened: this.remembered }).catch(console.error);
   }
 
   async close(): Promise<void> {

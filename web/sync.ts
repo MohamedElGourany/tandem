@@ -48,7 +48,7 @@ export class SyncClient {
   private readonly options: SyncOptions;
   private readonly doc: Doc;
   private socket: WebSocket | null = null;
-  private status: SyncStatus = { connection: "connecting", saved: false, full: false };
+  status: Readonly<SyncStatus> = { connection: "connecting", saved: false, full: false };
   /** What the server has or is about to get, once it has said welcome. */
   private known: StateVector | null = null;
   /** The number of our operations that `known` accounts for. */

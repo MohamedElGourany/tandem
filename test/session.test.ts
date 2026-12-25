@@ -107,6 +107,16 @@ test("says when the browser stops storing, and catches up later", async () => {
   expect(again.doc.toString()).toBe("one two");
 });
 
+test("a document opens even if what the browser stored is damaged", async () => {
+  await store.append(`a${id}`, Uint8Array.from([1, 2, 3]));
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const session = await open(`a${id}`);
+  expect(session.works).toBe(false);
+  session.doc.insert(0, "text");
+  expect(session.doc.toString()).toBe("text");
+  vi.restoreAllMocks();
+});
+
 test("lists documents by their first line and forgets them on request", async () => {
   const session = await open(`a${id}`);
   session.doc.insert(0, "\n\n  The title  \nand more");

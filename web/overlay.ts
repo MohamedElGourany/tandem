@@ -12,6 +12,8 @@ export interface RemoteCursor {
   color: number;
   anchor: number;
   head: number;
+  /** Changes when the person moves, but not when others move the text around them. */
+  place: string;
 }
 
 /** How long a name stays visible after its cursor has moved. */
@@ -21,7 +23,7 @@ const END = "\u200b";
 
 interface Caret {
   element: HTMLElement;
-  head: number;
+  place: string;
   timer: ReturnType<typeof setTimeout> | undefined;
 }
 
@@ -80,7 +82,7 @@ export class Overlay {
     }
     const ranges = new Map<number, Range[]>();
     for (const cursor of cursors) {
-      this.place(cursor);
+      this.put(cursor);
       if (cursor.anchor === cursor.head) continue;
       const range = document.createRange();
       range.setStart(this.text, Math.min(cursor.anchor, cursor.head));
@@ -114,13 +116,13 @@ export class Overlay {
     return { left: rect.left - origin.left, top: rect.top - origin.top, height: rect.height };
   }
 
-  private place({ peer, name, color, head }: RemoteCursor): void {
+  private put({ peer, name, color, head, place }: RemoteCursor): void {
     let caret = this.carets.get(peer);
     if (!caret) {
       const element = document.createElement("div");
       element.append(document.createElement("span"));
       this.layer.append(element);
-      caret = { element, head: -1, timer: undefined };
+      caret = { element, place: "", timer: undefined };
       this.carets.set(peer, caret);
     }
     const { element } = caret;
@@ -132,8 +134,8 @@ export class Overlay {
     // Names near the right edge would be cut off, and those on the first line covered.
     element.classList.toggle("to-left", left > this.area.clientWidth * 0.7);
     element.classList.toggle("below", top < height);
-    if (caret.head !== head) {
-      caret.head = head;
+    if (caret.place !== place) {
+      caret.place = place;
       clearTimeout(caret.timer);
       caret.timer = setTimeout(() => {
         element.classList.add("quiet");
