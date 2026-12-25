@@ -122,7 +122,8 @@ document with every sync, and Tandem numbers them and sends only the new ones.
 - One server process per data folder. There is no replication, so back the folder up.
 - The history has no dates and names, and each person sees offline changes in the order in which they arrived there.
 - The server uses Unix file calls, so it does not run on Windows. I have only tested it on Linux.
-- The editor has been tested in Chromium. Firefox and Safari should work, but I have not tried them.
+- The editor has been tested in Chromium only, with a simulated phone and simulated Japanese input. I have not tried it in
+  Firefox or Safari, or on a real phone.
 
 ## Development
 
